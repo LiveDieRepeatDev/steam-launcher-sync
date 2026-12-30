@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PREFIX="${PREFIX:-$HOME/.local}"
+PACKAGE_DIR="$PREFIX/share/steam-launcher-sync"
+BIN_DIR="$PREFIX/bin"
+
+mkdir -p "$PACKAGE_DIR" "$BIN_DIR"
+rm -rf "$PACKAGE_DIR/steam_launcher_sync"
+cp -a "$ROOT/src/steam_launcher_sync" "$PACKAGE_DIR/steam_launcher_sync"
+
+cat > "$BIN_DIR/steam-launcher-sync" <<EOF
+#!/usr/bin/env bash
+export PYTHONPATH="$PACKAGE_DIR\${PYTHONPATH:+:\$PYTHONPATH}"
+exec python3 -m steam_launcher_sync "\$@"
+EOF
+chmod 755 "$BIN_DIR/steam-launcher-sync"
+
+if ! python3 -c "import vdf, PIL" >/dev/null 2>&1; then
+  echo "steam-launcher-sync needs the Python modules vdf and Pillow." >&2
+  echo "On Arch/CachyOS: sudo pacman -S python-vdf python-pillow" >&2
+  exit 1
+fi
+
+"$BIN_DIR/steam-launcher-sync" enable
+echo "Installed steam-launcher-sync to $BIN_DIR/steam-launcher-sync"
+echo "Automatic sync is enabled."
