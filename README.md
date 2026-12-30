@@ -21,15 +21,32 @@ Native Steam and Flatpak Steam are both detected.
 - Python 3.11 or newer
 - `python-vdf`
 - `python-pillow`
+- `python-gobject`, GTK 4, and libadwaita for the graphical interface
 - A systemd user session for automatic sync
 
 On Arch or CachyOS:
 
 ```sh
-sudo pacman -S python python-vdf python-pillow
+sudo pacman -S python python-vdf python-pillow python-gobject gtk4 libadwaita
 ```
 
 ## Install
+
+On Arch or CachyOS, add the pacman repository and install the package:
+
+```sh
+sudo tee -a /etc/pacman.conf >/dev/null <<'EOF'
+
+[steam-launcher-sync]
+SigLevel = Optional TrustAll
+Server = https://livedierepeatdev.github.io/steam-launcher-sync/$arch
+EOF
+sudo pacman -Sy
+sudo pacman -S steam-launcher-sync
+steam-launcher-sync enable
+```
+
+The repository packages are unsigned. `SigLevel = Optional TrustAll` lets pacman install them over HTTPS and still check the SHA-256 sums in the repository database.
 
 From a clone of this repository:
 
@@ -49,6 +66,8 @@ steam-launcher-sync enable
 ## Commands
 
 ```sh
+steam-launcher-sync
+steam-launcher-sync gui
 steam-launcher-sync sync
 steam-launcher-sync sync --dry-run
 steam-launcher-sync enable
@@ -56,7 +75,7 @@ steam-launcher-sync disable
 steam-launcher-sync status
 ```
 
-`sync` is the default command. `enable` writes user systemd units that:
+Running `steam-launcher-sync` with no arguments opens the graphical interface. From there you can start a sync, read the current status, and enable or disable automatic syncing. `enable` writes user systemd units that:
 
 - run a sync shortly after login
 - run a sync when a Steam library changes
@@ -67,6 +86,7 @@ steam-launcher-sync status
 - Launcher entries: `~/.local/share/applications/`
 - Icons: `~/.local/share/icons/hicolor/*/apps/steam_icon_<appid>.png`
 - Automatic sync units: `~/.config/systemd/user/steam-launcher-sync.*`
+- Graphical launcher entry: `~/.local/share/applications/steam-launcher-sync.desktop`
 
 Generated entries include `X-Steam-Launcher-Sync=true` so the program can tell them apart from shortcuts you created yourself.
 

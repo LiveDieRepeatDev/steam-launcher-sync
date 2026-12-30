@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Steam Launcher Sync
+Comment=Sync Steam games into the application launcher
+Exec=steam-launcher-sync
+Icon=steam
+Terminal=false
+Type=Application
+Categories=Game;Utility;

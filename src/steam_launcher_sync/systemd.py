@@ -140,14 +140,32 @@ def disable() -> None:
     _systemctl("daemon-reload")
 
 
+def unit_state(name: str) -> dict[str, str]:
+    enabled = _systemctl("is-enabled", name).stdout.strip() or "unknown"
+    active = _systemctl("is-active", name).stdout.strip() or "unknown"
+    return {"name": name, "enabled": enabled, "active": active}
+
+
+def status_snapshot() -> dict[str, object]:
+    units = [unit_state(name) for name in (PATH_NAME, TIMER_NAME, SERVICE_NAME)]
+    path_enabled = units[0]["enabled"] == "enabled"
+    timer_enabled = units[1]["enabled"] == "enabled"
+    return {
+        "available": user_systemd_available(),
+        "automatic_enabled": path_enabled and timer_enabled,
+        "units": units,
+    }
+
+
 def status() -> str:
-    lines = []
-    for name in (PATH_NAME, TIMER_NAME, SERVICE_NAME):
-        enabled = _systemctl("is-enabled", name)
-        active = _systemctl("is-active", name)
+    snapshot = status_snapshot()
+    lines = [
+        "automatic sync: "
+        + ("enabled" if snapshot["automatic_enabled"] else "disabled")
+    ]
+    for unit in snapshot["units"]:
         lines.append(
-            f"{name}: enabled={enabled.stdout.strip() or 'unknown'} "
-            f"active={active.stdout.strip() or 'unknown'}"
+            f"{unit['name']}: enabled={unit['enabled']} active={unit['active']}"
         )
     return "\n".join(lines)
 

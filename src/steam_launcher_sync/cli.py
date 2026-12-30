@@ -31,6 +31,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("enable", help="install and start automatic sync")
     sub.add_parser("disable", help="stop and remove automatic sync")
     sub.add_parser("status", help="show automatic sync status")
+    sub.add_parser("gui", help="open the graphical interface")
     return parser
 
 
@@ -51,9 +52,16 @@ def _print_sync(result, dry_run: bool) -> None:
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
-    command = args.command or "sync"
+    command = args.command
+
+    if command is None:
+        command = "gui"
 
     try:
+        if command == "gui":
+            from steam_launcher_sync.gui import run_gui
+
+            return run_gui()
         if command == "sync":
             dry_run = bool(getattr(args, "dry_run", False))
             result = sync_all(dry_run=dry_run)

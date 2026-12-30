@@ -17,11 +17,24 @@ exec python3 -m steam_launcher_sync "\$@"
 EOF
 chmod 755 "$BIN_DIR/steam-launcher-sync"
 
-if ! python3 -c "import vdf, PIL" >/dev/null 2>&1; then
-  echo "steam-launcher-sync needs the Python modules vdf and Pillow." >&2
-  echo "On Arch/CachyOS: sudo pacman -S python-vdf python-pillow" >&2
+if ! python3 -c "import vdf, PIL, gi" >/dev/null 2>&1; then
+  echo "steam-launcher-sync needs the Python modules vdf, Pillow, and PyGObject." >&2
+  echo "On Arch/CachyOS: sudo pacman -S python-vdf python-pillow python-gobject gtk4 libadwaita" >&2
   exit 1
 fi
+
+APPLICATIONS_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+mkdir -p "$APPLICATIONS_DIR"
+cat > "$APPLICATIONS_DIR/steam-launcher-sync.desktop" <<EOF
+[Desktop Entry]
+Name=Steam Launcher Sync
+Comment=Sync Steam games into the application launcher
+Exec=$BIN_DIR/steam-launcher-sync
+Icon=steam
+Terminal=false
+Type=Application
+Categories=Game;Utility;
+EOF
 
 "$BIN_DIR/steam-launcher-sync" enable
 echo "Installed steam-launcher-sync to $BIN_DIR/steam-launcher-sync"
