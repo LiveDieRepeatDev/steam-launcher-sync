@@ -7,3 +7,7 @@ build/
 pkg/
 src/*.egg-info/
 *.pkg.tar.*
+*.rpm
+dist/
+result
+result-*

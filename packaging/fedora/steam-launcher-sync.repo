@@ -1,0 +1,7 @@
+[steam-launcher-sync]
+name=steam-launcher-sync
+baseurl=https://livedierepeatdev.github.io/steam-launcher-sync/fedora/$releasever
+enabled=1
+gpgcheck=0
+repo_gpgcheck=0
+metadata_expire=6h

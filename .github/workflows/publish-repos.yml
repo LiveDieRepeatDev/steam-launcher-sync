@@ -1,0 +1,119 @@
+name: Publish package repositories
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  arch:
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Arch package repository
+        run: |
+          pacman -Syu --noconfirm python-build python-installer python-setuptools python-wheel
+          useradd -m builder
+          chown -R builder:builder "$GITHUB_WORKSPACE"
+          runuser -u builder -- bash -lc 'cd "$GITHUB_WORKSPACE" && makepkg -f --noconfirm'
+          mkdir -p dist/arch
+          cp ./*.pkg.tar.zst dist/arch/
+          cd dist/arch
+          repo-add steam-launcher-sync.db.tar.gz ./*.pkg.tar.zst
+          for name in steam-launcher-sync.db steam-launcher-sync.files; do
+            if [ -L "$name" ]; then
+              target="$(readlink "$name")"
+              rm -f "$name"
+              cp "$target" "$name"
+            fi
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arch-repo
+          path: dist/arch/
+
+  fedora:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        release: ["43", "44", "45"]
+    container: fedora:${{ matrix.release }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Fedora RPM
+        run: |
+          dnf -y install rpm-build pyproject-rpm-macros python3-devel python3-setuptools python3-wheel tar gzip
+          mkdir -p "$HOME/rpmbuild/SOURCES" "dist/fedora/${{ matrix.release }}"
+          tar -czf "$HOME/rpmbuild/SOURCES/steam-launcher-sync-1.1.0.tar.gz" \
+            --transform 's,^\.,steam-launcher-sync-1.1.0,' \
+            --exclude .git \
+            .
+          rpmbuild -ba packaging/fedora/steam-launcher-sync.spec
+          cp "$HOME"/rpmbuild/RPMS/noarch/steam-launcher-sync-*.rpm "dist/fedora/${{ matrix.release }}/"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fedora-package-${{ matrix.release }}
+          path: dist/fedora/${{ matrix.release }}/*.rpm
+
+  nix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+      - name: Build the Nix package
+        run: nix build .#default --print-build-logs
+
+  publish:
+    if: github.ref == 'refs/heads/main'
+    needs: [arch, fedora, nix]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: arch-repo
+          path: dist/arch
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: fedora-package-*
+          path: dist/fedora
+      - name: Install repository tools
+        run: sudo apt-get update && sudo apt-get install -y createrepo-c
+      - name: Check out the Pages branch
+        uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          path: dist/pages
+      - name: Update package repositories
+        run: |
+          mkdir -p dist/pages/x86_64 dist/pages/fedora
+          cp dist/arch/* dist/pages/x86_64/
+          cp packaging/fedora/steam-launcher-sync.repo dist/pages/fedora/
+          for release in 43 44 45; do
+            mkdir -p "dist/pages/fedora/$release"
+            find "dist/pages/fedora/$release" -maxdepth 1 -name '*.rpm' -delete
+            cp dist/fedora/fedora-package-"$release"/*.rpm "dist/pages/fedora/$release/"
+            createrepo_c --update "dist/pages/fedora/$release"
+          done
+          touch dist/pages/.nojekyll
+          cp packaging/pages-index.html dist/pages/index.html
+      - name: Publish GitHub Pages
+        run: |
+          cd dist/pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .
+          if git diff --cached --quiet; then
+            echo "Package repositories are already up to date."
+            exit 0
+          fi
+          git commit -m "Publish Arch and Fedora package repositories."
+          git push origin HEAD:gh-pages

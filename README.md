@@ -32,7 +32,9 @@ sudo pacman -S python python-vdf python-pillow python-gobject gtk4 libadwaita
 
 ## Install
 
-On Arch or CachyOS, add the pacman repository and install the package:
+### Arch Linux and CachyOS
+
+Add the pacman repository and install the package:
 
 ```sh
 sudo tee -a /etc/pacman.conf >/dev/null <<'EOF'
@@ -47,6 +49,46 @@ steam-launcher-sync enable
 ```
 
 The repository packages are unsigned. `SigLevel = Optional TrustAll` lets pacman install them over HTTPS and still check the SHA-256 sums in the repository database.
+
+### Fedora
+
+Add the DNF repository and install the package:
+
+```sh
+sudo curl -fsSL -o /etc/yum.repos.d/steam-launcher-sync.repo \
+  https://livedierepeatdev.github.io/steam-launcher-sync/fedora/steam-launcher-sync.repo
+sudo dnf install steam-launcher-sync
+steam-launcher-sync enable
+```
+
+The Fedora repository is unsigned. The repo file sets `gpgcheck=0`, and DNF still checks the package checksums in the repository metadata. Packages are published for Fedora 43, 44, and 45.
+
+### NixOS
+
+Install the package from this GitHub repository:
+
+```sh
+nix profile install github:LiveDieRepeatDev/steam-launcher-sync
+steam-launcher-sync enable
+```
+
+On NixOS, add the flake and enable the package:
+
+```nix
+{
+  inputs.steam-launcher-sync.url = "github:LiveDieRepeatDev/steam-launcher-sync";
+
+  outputs = { nixpkgs, steam-launcher-sync, ... }: {
+    nixosConfigurations.hostname = nixpkgs.lib.nixosSystem {
+      system = "x86_64-linux";
+      modules = [
+        steam-launcher-sync.nixosModules.default
+        { programs.steam-launcher-sync.enable = true; }
+      ];
+    };
+  };
+}
+```
 
 From a clone of this repository:
 
