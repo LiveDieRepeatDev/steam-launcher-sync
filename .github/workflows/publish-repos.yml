@@ -20,7 +20,7 @@ jobs:
           pacman -Syu --noconfirm python-build python-installer python-setuptools python-wheel
           useradd -m builder
           chown -R builder:builder "$GITHUB_WORKSPACE"
-          runuser -u builder -- bash -lc 'cd "$GITHUB_WORKSPACE" && makepkg -f --noconfirm'
+          runuser -u builder -- bash -lc 'cd "$GITHUB_WORKSPACE" && makepkg -f --noconfirm --nodeps'
           mkdir -p dist/arch
           cp ./*.pkg.tar.zst dist/arch/
           cd dist/arch
